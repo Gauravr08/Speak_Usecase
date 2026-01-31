@@ -1,0 +1,29 @@
+# Pipecat Cloud Deployment Configuration
+# Documentation: https://docs.pipecat.ai/deployment/pipecat-cloud/fundamentals/deploy
+
+# Agent name - must be globally unique
+agent_name = "spanish-tutor"
+
+# Docker image - format: dockerhub_username/image_name:version
+image = "gauravvv08/spanish-tutor:0.5"
+
+# Docker Hub credentials for authenticated pulls (avoids rate limits)
+image_credentials = "dockerhub-creds"
+
+# Secret set containing API keys (created with: pipecatcloud secrets set)
+secret_set = "spanish-tutor-secrets"
+
+# Agent profile (resource allocation)
+# Options: agent-1x (0.5 vCPU, 1GB), agent-2x (1 vCPU, 2GB), agent-3x (1.5 vCPU, 3GB)
+agent_profile = "agent-1x"
+
+# Deployment region
+# Options: us-west (default), us-east, eu-west, etc.
+region = "us-west"
+
+# Scaling configuration
+[scaling]
+    # Minimum warm agents (0 = cold start, allows seeing startup errors)
+    min_agents = 0
+    # Maximum concurrent agents
+    max_agents = 5

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spanish Tutor - Test Client</title>
+    <script src="https://unpkg.com/@daily-co/daily-js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 16px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #e0e0e0;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #dc2626;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status {
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .status.info {
+            background: #e0f2fe;
+            color: #0c4a6e;
+            display: block;
+        }
+
+        .status.success {
+            background: #d1fae5;
+            color: #065f46;
+            display: block;
+        }
+
+        .status.error {
+            background: #fee2e2;
+            color: #991b1b;
+            display: block;
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .audio-indicator {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 16px;
+            background: #f0fdf4;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .audio-indicator.active {
+            display: flex;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            background: #22c55e;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .instructions {
+            background: #fef3c7;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .instructions.active {
+            display: block;
+        }
+
+        .instructions h3 {
+            margin-bottom: 10px;
+            color: #92400e;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+            color: #78350f;
+        }
+
+        .instructions li {
+            margin-bottom: 5px;
+        }
+
+        #setupForm.hidden {
+            display: none;
+        }
+
+        #callControls.hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎓 Spanish Tutor POC</h1>
+        <p class="subtitle">Test your Pipecat + Daily.co + OpenAI bot</p>
+
+        <div id="status" class="status"></div>
+
+        <div class="audio-indicator" id="audioIndicator">
+            <div class="dot"></div>
+            <span>Connected • Speaking with María</span>
+        </div>
+
+        <div class="instructions" id="instructions">
+            <h3>💬 What to say:</h3>
+            <ul>
+                <li>"Hola, ¿cómo estás?"</li>
+                <li>"Quiero practicar ordenar comida"</li>
+                <li>"Háblame sobre Madrid"</li>
+                <li>Try interrupting the bot while it's speaking!</li>
+            </ul>
+        </div>
+
+        <!-- Setup Form -->
+        <form id="setupForm">
+            <div class="input-group">
+                <label for="roomUrl">Daily Room URL</label>
+                <input 
+                    type="text" 
+                    id="roomUrl" 
+                    placeholder="https://daily.co/spanish-tutor-xyz123"
+                    required
+                >
+                <div class="help-text">Get this from: pipecat cloud agent start spanish-tutor --use-daily</div>
+            </div>
+
+            <div class="input-group">
+                <label for="token">Daily Token (Optional)</label>
+                <input 
+                    type="text" 
+                    id="token" 
+                    placeholder="eyJhbGc..."
+                >
+                <div class="help-text">Include token in URL: ?t=TOKEN or paste separately</div>
+            </div>
+
+            <button type="submit" class="btn-primary">
+                🎙️ Start Conversation
+            </button>
+        </form>
+
+        <!-- Call Controls -->
+        <div id="callControls" class="hidden">
+            <button onclick="toggleMute()" class="btn-secondary" id="muteBtn">
+                🎤 Mute
+            </button>
+            <button onclick="leaveCall()" class="btn-danger">
+                ❌ End Conversation
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let callFrame = null;
+        let isMuted = false;
+
+        const statusEl = document.getElementById('status');
+        const setupForm = document.getElementById('setupForm');
+        const callControls = document.getElementById('callControls');
+        const audioIndicator = document.getElementById('audioIndicator');
+        const instructions = document.getElementById('instructions');
+
+        function showStatus(message, type = 'info') {
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+
+        setupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const roomUrl = document.getElementById('roomUrl').value.trim();
+            let token = document.getElementById('token').value.trim();
+
+            // Extract token from URL if present
+            if (roomUrl.includes('?t=')) {
+                const url = new URL(roomUrl);
+                token = url.searchParams.get('t') || token;
+            }
+
+            if (!roomUrl) {
+                showStatus('Please enter a room URL', 'error');
+                return;
+            }
+
+            showStatus('Connecting to room...', 'info');
+
+            try {
+                await joinCall(roomUrl, token);
+            } catch (error) {
+                showStatus(`Failed to connect: ${error.message}`, 'error');
+            }
+        });
+
+        async function joinCall(roomUrl, token) {
+            // Create Daily call frame
+            callFrame = window.DailyIframe.createFrame({
+                showLeaveButton: false,
+                showFullscreenButton: false,
+                iframeStyle: {
+                    position: 'fixed',
+                    width: '0',
+                    height: '0',
+                    border: 'none'
+                }
+            });
+
+            // Event listeners
+            callFrame
+                .on('joined-meeting', () => {
+                    showStatus('✅ Connected! María will greet you...', 'success');
+                    setupForm.classList.add('hidden');
+                    callControls.classList.remove('hidden');
+                    audioIndicator.classList.add('active');
+                    instructions.classList.add('active');
+                })
+                .on('participant-joined', (event) => {
+                    if (event.participant.owner) {
+                        showStatus('🤖 Bot joined! Start speaking in Spanish!', 'success');
+                    }
+                })
+                .on('left-meeting', () => {
+                    showStatus('Disconnected', 'info');
+                    cleanup();
+                })
+                .on('error', (error) => {
+                    showStatus(`Error: ${error.errorMsg}`, 'error');
+                    cleanup();
+                });
+
+            // Join the meeting
+            const options = { url: roomUrl };
+            if (token) {
+                options.token = token;
+            }
+
+            await callFrame.join(options);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            callFrame.setLocalAudio(!isMuted);
+            
+            const muteBtn = document.getElementById('muteBtn');
+            if (isMuted) {
+                muteBtn.textContent = '🔇 Unmute';
+                muteBtn.classList.add('btn-danger');
+                muteBtn.classList.remove('btn-secondary');
+            } else {
+                muteBtn.textContent = '🎤 Mute';
+                muteBtn.classList.remove('btn-danger');
+                muteBtn.classList.add('btn-secondary');
+            }
+        }
+
+        async function leaveCall() {
+            if (callFrame) {
+                await callFrame.leave();
+                cleanup();
+            }
+        }
+
+        function cleanup() {
+            if (callFrame) {
+                callFrame.destroy();
+                callFrame = null;
+            }
+            setupForm.classList.remove('hidden');
+            callControls.classList.add('hidden');
+            audioIndicator.classList.remove('active');
+            instructions.classList.remove('active');
+            isMuted = false;
+        }
+
+        // Handle browser close
+        window.addEventListener('beforeunload', () => {
+            if (callFrame) {
+                callFrame.destroy();
+            }
+        });
+    </script>
+</body>
+</html>

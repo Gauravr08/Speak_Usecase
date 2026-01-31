@@ -1,0 +1,24 @@
+[project]
+name = "spanish-tutor-bot"
+version = "0.1.0"
+description = "Spanish language tutor voice bot using Pipecat Cloud"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    # Core Pipecat with required services
+    "pipecat-ai[daily,openai,deepgram,cartesia,silero]>=0.0.101",
+    
+    # Required by pipecat.runner.types and base image app.py
+    "fastapi>=0.111.0",
+    "pipecatcloud>=0.2.18",
+    
+    # Environment variables
+    "python-dotenv>=1.0.0",
+    
+    # Logging
+    "loguru>=0.7.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

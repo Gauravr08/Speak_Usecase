@@ -1,0 +1,21 @@
+# Pipecat POC - Simplified Requirements
+
+# Core framework - use exact versions to avoid conflicts
+pipecat-ai[daily,openai]==0.0.101
+
+# Pipecat Cloud CLI
+pipecatcloud
+
+# Environment variables
+python-dotenv==1.0.0
+
+# Logging
+loguru==0.7.2
+
+# WebSocket for local testing (if needed)
+websockets==12.0
+
+# Audio compatibility for Python 3.13+
+audioop-lts==0.2.2
+
+# Note: Other dependencies will be installed automatically by pipecat-ai

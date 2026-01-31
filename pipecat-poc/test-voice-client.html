@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spanish Tutor - Voice Test</title>
+    <script src="https://unpkg.com/@daily-co/daily-js"></script>
+    <script type="module">
+        import { PipecatClient } from 'https://esm.sh/@pipecat-ai/client-js@1.5.0';
+        import { DailyTransport } from 'https://esm.sh/@pipecat-ai/daily-transport@1.5.0';
+        
+        window.PipecatClient = PipecatClient;
+        window.DailyTransport = DailyTransport;
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .container {
+            text-align: center;
+            padding: 40px;
+            max-width: 500px;
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #888;
+            margin-bottom: 40px;
+        }
+        .status {
+            padding: 15px 30px;
+            border-radius: 50px;
+            margin-bottom: 30px;
+            font-weight: 500;
+        }
+        .status.disconnected { background: #333; }
+        .status.connecting { background: #f59e0b; color: #000; }
+        .status.connected { background: #10b981; }
+        .status.error { background: #ef4444; }
+        
+        button {
+            padding: 20px 60px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        button.connect {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        button.connect:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+        button.disconnect {
+            background: #ef4444;
+            color: white;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .transcript {
+            margin-top: 40px;
+            text-align: left;
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .transcript h3 {
+            margin-bottom: 15px;
+            color: #888;
+        }
+        .message {
+            margin-bottom: 10px;
+            padding: 10px 15px;
+            border-radius: 10px;
+        }
+        .message.user {
+            background: #667eea;
+            margin-left: 20%;
+        }
+        .message.bot {
+            background: #333;
+            margin-right: 20%;
+        }
+        
+        .pulse {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: #667eea;
+            margin: 30px auto;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pulse.speaking {
+            animation: pulse 0.5s infinite;
+            background: #10b981;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🇪🇸 Spanish Tutor</h1>
+        <p class="subtitle">Practice Spanish with AI voice conversation</p>
+        
+        <div id="status" class="status disconnected">Disconnected</div>
+        
+        <div id="pulseContainer" class="hidden">
+            <div id="pulse" class="pulse"></div>
+            <p id="speakingStatus">Listening...</p>
+        </div>
+        
+        <button id="connectBtn" class="connect" onclick="toggleConnection()">
+            🎤 Start Conversation
+        </button>
+        
+        <div id="transcript" class="transcript hidden">
+            <h3>Conversation</h3>
+            <div id="messages"></div>
+        </div>
+    </div>
+
+    <script>
+        let client = null;
+        let isConnected = false;
+        
+        const API_KEY = 'pk_20458655-96ac-4eed-9bf9-dc79baeda90f';
+        const AGENT_NAME = 'spanish-tutor';
+        const API_BASE = 'https://api.pipecat.daily.co/v1/public';
+        
+        function updateStatus(status, className) {
+            const el = document.getElementById('status');
+            el.textContent = status;
+            el.className = 'status ' + className;
+        }
+        
+        function addMessage(text, isUser) {
+            const messages = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = 'message ' + (isUser ? 'user' : 'bot');
+            div.textContent = text;
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+        }
+        
+        async function toggleConnection() {
+            if (isConnected) {
+                await disconnect();
+            } else {
+                await connect();
+            }
+        }
+        
+        async function connect() {
+            const btn = document.getElementById('connectBtn');
+            btn.disabled = true;
+            updateStatus('Starting session...', 'connecting');
+            
+            try {
+                // Step 1: Start a session via Pipecat Cloud REST API
+                const startResponse = await fetch(`${API_BASE}/${AGENT_NAME}/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        createDailyRoom: true
+                    })
+                });
+                
+                if (!startResponse.ok) {
+                    const errorText = await startResponse.text();
+                    throw new Error(`Failed to start session: ${startResponse.status} - ${errorText}`);
+                }
+                
+                const sessionData = await startResponse.json();
+                console.log('Session started:', sessionData);
+                
+                updateStatus('Connecting to room...', 'connecting');
+                
+                // Step 2: Connect using Daily.co
+                client = new window.PipecatClient({
+                    transport: new window.DailyTransport(),
+                    enableMic: true,
+                    enableCam: false,
+                    callbacks: {
+                        onConnected: () => {
+                            console.log('Connected!');
+                        },
+                        onDisconnected: () => {
+                            console.log('Disconnected');
+                            isConnected = false;
+                            updateStatus('Disconnected', 'disconnected');
+                            btn.textContent = '🎤 Start Conversation';
+                            btn.className = 'connect';
+                            btn.disabled = false;
+                            document.getElementById('pulseContainer').classList.add('hidden');
+                        },
+                        onBotReady: () => {
+                            console.log('Bot ready!');
+                            isConnected = true;
+                            updateStatus('Connected - Speak now!', 'connected');
+                            btn.textContent = '🔴 End Conversation';
+                            btn.className = 'disconnect';
+                            btn.disabled = false;
+                            document.getElementById('pulseContainer').classList.remove('hidden');
+                            document.getElementById('transcript').classList.remove('hidden');
+                        },
+                        onBotStartedSpeaking: () => {
+                            document.getElementById('pulse').classList.add('speaking');
+                            document.getElementById('speakingStatus').textContent = 'Bot speaking...';
+                        },
+                        onBotStoppedSpeaking: () => {
+                            document.getElementById('pulse').classList.remove('speaking');
+                            document.getElementById('speakingStatus').textContent = 'Listening...';
+                        },
+                        onUserTranscript: (data) => {
+                            if (data.final) {
+                                addMessage(data.text, true);
+                            }
+                        },
+                        onBotTranscript: (data) => {
+                            addMessage(data.text, false);
+                        },
+                        onError: (error) => {
+                            console.error('Error:', error);
+                            updateStatus('Error: ' + error.message, 'error');
+                            btn.disabled = false;
+                        }
+                    }
+                });
+                
+                // Connect with the Daily room credentials
+                await client.connect({
+                    url: sessionData.dailyRoom,
+                    token: sessionData.dailyToken
+                });
+                
+            } catch (error) {
+                console.error('Connection error:', error);
+                updateStatus('Error: ' + error.message, 'error');
+                btn.disabled = false;
+            }
+        }
+        
+        async function disconnect() {
+            if (client) {
+                await client.disconnect();
+                client = null;
+            }
+        }
+    </script>
+</body>
+</html>

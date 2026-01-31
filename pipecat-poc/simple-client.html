@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spanish Tutor - Voice Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 700px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+            text-align: center;
+        }
+        
+        .status.disconnected { background: #fee; color: #c33; }
+        .status.connecting { background: #fef3cd; color: #856404; }
+        .status.connected { background: #d4edda; color: #155724; }
+        .status.recording { background: #cfe2ff; color: #084298; }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        #startBtn {
+            background: #48bb78;
+            color: white;
+        }
+        
+        #startBtn:hover:not(:disabled) {
+            background: #38a169;
+            transform: translateY(-2px);
+        }
+        
+        #stopBtn {
+            background: #f56565;
+            color: white;
+        }
+        
+        #stopBtn:hover:not(:disabled) {
+            background: #e53e3e;
+            transform: translateY(-2px);
+        }
+        
+        .transcript {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 20px;
+            height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        
+        .message.user {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .message.bot {
+            background: #f3e5f5;
+            border-left: 4px solid #9c27b0;
+        }
+        
+        .message .label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+        
+        .message.user .label { color: #1976d2; }
+        .message.bot .label { color: #7b1fa2; }
+        
+        .message .text {
+            color: #333;
+            line-height: 1.5;
+        }
+        
+        .instructions {
+            background: #edf2f7;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+        
+        .instructions h3 {
+            margin-bottom: 10px;
+        }
+        
+        .instructions ol {
+            margin-left: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Spanish Tutor - María</h1>
+        <p class="subtitle">Practice Spanish conversation with AI</p>
+        
+        <div id="status" class="status disconnected">
+            ⚫ Disconnected
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn" onclick="start()">🎙️ Start Conversation</button>
+            <button id="stopBtn" onclick="stop()" disabled>⏹️ Stop</button>
+        </div>
+        
+        <div class="transcript" id="transcript">
+            <p style="color: #999; text-align: center; margin-top: 150px;">
+                Click "Start Conversation" to begin!
+            </p>
+        </div>
+        
+        <div class="instructions">
+            <h3>📋 How to use:</h3>
+            <ol>
+                <li>Click "Start Conversation"</li>
+                <li>Allow microphone access when prompted</li>
+                <li>Start speaking in Spanish!</li>
+                <li>María will respond and help you practice</li>
+            </ol>
+        </div>
+    </div>
+    
+    <script>
+        let ws = null;
+        let mediaRecorder = null;
+        let audioContext = null;
+        let audioWorklet = null;
+        let isRecording = false;
+        
+        const statusDiv = document.getElementById('status');
+        const transcriptDiv = document.getElementById('transcript');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        
+        function updateStatus(status, text) {
+            statusDiv.className = `status ${status}`;
+            statusDiv.textContent = text;
+        }
+        
+        function addMessage(type, text) {
+            const message = document.createElement('div');
+            message.className = `message ${type}`;
+            
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.textContent = type === 'user' ? '👤 You' : '🤖 María';
+            
+            const textDiv = document.createElement('div');
+            textDiv.className = 'text';
+            textDiv.textContent = text;
+            
+            message.appendChild(label);
+            message.appendChild(textDiv);
+            transcriptDiv.appendChild(message);
+            transcriptDiv.scrollTop = transcriptDiv.scrollHeight;
+        }
+        
+        async function start() {
+            try {
+                // Clear transcript
+                transcriptDiv.innerHTML = '';
+                
+                // Connect to WebSocket server
+                updateStatus('connecting', '🟡 Connecting to server...');
+                ws = new WebSocket('ws://localhost:8765');
+                
+                ws.onopen = async () => {
+                    updateStatus('connected', '🟢 Connected! Starting microphone...');
+                    await startMicrophone();
+                };
+                
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'ready') {
+                        updateStatus('recording', '🎤 Recording - Speak in Spanish!');
+                        startBtn.disabled = true;
+                        stopBtn.disabled = false;
+                    }
+                    else if (data.type === 'user_transcript') {
+                        addMessage('user', data.text);
+                    }
+                    else if (data.type === 'bot_transcript') {
+                        // Update or create bot message
+                        const messages = transcriptDiv.querySelectorAll('.message.bot');
+                        const lastMessage = messages[messages.length - 1];
+                        
+                        if (lastMessage && !lastMessage.dataset.complete) {
+                            lastMessage.querySelector('.text').textContent += data.text;
+                        } else {
+                            const newMsg = document.createElement('div');
+                            newMsg.className = 'message bot';
+                            newMsg.innerHTML = `
+                                <div class="label">🤖 María</div>
+                                <div class="text">${data.text}</div>
+                            `;
+                            transcriptDiv.appendChild(newMsg);
+                        }
+                        transcriptDiv.scrollTop = transcriptDiv.scrollHeight;
+                    }
+                    else if (data.type === 'audio') {
+                        // Play audio response
+                        playAudio(data.data);
+                    }
+                    else if (data.type === 'error') {
+                        alert('Error: ' + data.message);
+                    }
+                };
+                
+                ws.onerror = () => {
+                    updateStatus('disconnected', '⚫ Connection error');
+                    startBtn.disabled = false;
+                    stopBtn.disabled = true;
+                };
+                
+                ws.onclose = () => {
+                    updateStatus('disconnected', '⚫ Disconnected');
+                    startBtn.disabled = false;
+                    stopBtn.disabled = true;
+                    stopMicrophone();
+                };
+                
+            } catch (error) {
+                alert('Error: ' + error.message);
+                updateStatus('disconnected', '⚫ Error');
+            }
+        }
+        
+        async function startMicrophone() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        channelCount: 1,
+                        sampleRate: 24000,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                    } 
+                });
+                
+                audioContext = new AudioContext({ sampleRate: 24000 });
+                const source = audioContext.createMediaStreamSource(stream);
+                
+                // Use ScriptProcessor for audio processing
+                const processor = audioContext.createScriptProcessor(4096, 1, 1);
+                
+                processor.onaudioprocess = (e) => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        
+                        // Convert to 16-bit PCM
+                        const pcm16 = new Int16Array(inputData.length);
+                        for (let i = 0; i < inputData.length; i++) {
+                            const s = Math.max(-1, Math.min(1, inputData[i]));
+                            pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                        }
+                        
+                        // Convert to base64
+                        const base64 = btoa(String.fromCharCode(...new Uint8Array(pcm16.buffer)));
+                        
+                        // Send to server
+                        ws.send(JSON.stringify({
+                            type: 'audio',
+                            data: base64
+                        }));
+                    }
+                };
+                
+                source.connect(processor);
+                processor.connect(audioContext.destination);
+                
+                isRecording = true;
+                
+            } catch (error) {
+                alert('Microphone error: ' + error.message + '\n\nPlease allow microphone access and try again.');
+            }
+        }
+        
+        function stopMicrophone() {
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            isRecording = false;
+        }
+        
+        function stop() {
+            if (ws) {
+                ws.send(JSON.dumps({type: 'stop'}));
+                ws.close();
+            }
+            stopMicrophone();
+            updateStatus('disconnected', '⚫ Stopped');
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        }
+        
+        function playAudio(base64Audio) {
+            try {
+                // Decode base64 to ArrayBuffer
+                const binaryString = atob(base64Audio);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                
+                // Create audio context if needed
+                if (!audioContext) {
+                    audioContext = new AudioContext({ sampleRate: 24000 });
+                }
+                
+                // Decode PCM16 to audio buffer
+                const pcm16 = new Int16Array(bytes.buffer);
+                const audioBuffer = audioContext.createBuffer(1, pcm16.length, 24000);
+                const channelData = audioBuffer.getChannelData(0);
+                
+                for (let i = 0; i < pcm16.length; i++) {
+                    channelData[i] = pcm16[i] / 0x8000;
+                }
+                
+                // Play
+                const source = audioContext.createBufferSource();
+                source.buffer = audioBuffer;
+                source.connect(audioContext.destination);
+                source.start();
+                
+            } catch (error) {
+                console.error('Audio playback error:', error);
+            }
+        }
+    </script>
+</body>
+</html>
